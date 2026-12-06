@@ -191,7 +191,10 @@ class SessionNotifierImpl(
                         currentInstallKey = null
                     }
 
-                    if (background) {
+                    val isInstallSuccess = progress is ProgressEntity.InstallSuccess ||
+                        (progress is ProgressEntity.InstallCompleted && progress.results.all { it.success })
+
+                    if (background && !isInstallSuccess) {
                         val isSameState = lastNotifiedEntity?.let { it::class == progress::class } == true
                         val currentRequiresAnimation =
                             canAnimate && progress is ProgressEntity.Installing && progress.writeProgress == null

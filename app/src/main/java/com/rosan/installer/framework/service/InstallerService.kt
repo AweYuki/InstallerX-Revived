@@ -246,6 +246,8 @@ class InstallerService : Service() {
             notification,
             foregroundServiceType,
         )
+        // Immediately remove the "InstallerX is running" notification after fulfilling startForeground().
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
 
     /**
@@ -274,7 +276,7 @@ class InstallerService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannelCompat.Builder(
             CHANNEL_ID,
-            NotificationManagerCompat.IMPORTANCE_LOW,
+            NotificationManagerCompat.IMPORTANCE_MIN,
         ).setName(getString(R.string.installer_background_channel_name))
             .setDescription(getString(R.string.installer_notification_desc))
             .build()
