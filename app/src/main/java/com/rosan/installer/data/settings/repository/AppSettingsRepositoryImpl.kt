@@ -63,13 +63,13 @@ class AppSettingsRepositoryImpl(
             alwaysUseRootInSystem = prefs[AppDataStore.ALWAYS_USE_ROOT_IN_SYSTEM] ?: false,
             customizeAuthorizer = prefs[AppDataStore.CUSTOMIZE_AUTHORIZER] ?: "",
             hideIdenticalInstallComparisons = prefs[AppDataStore.DIALOG_HIDE_IDENTICAL_COMPARISONS] ?: true,
-            showDialogInstallExtendedMenu = prefs[AppDataStore.DIALOG_SHOW_EXTENDED_MENU] ?: false,
+            showDialogInstallExtendedMenu = prefs[AppDataStore.DIALOG_SHOW_EXTENDED_MENU] ?: true,
             expandDialogTemporarySettingsByDefault = prefs[AppDataStore.DIALOG_EXPAND_TEMPORARY_SETTINGS_BY_DEFAULT] ?: false,
             showSmartSuggestion = prefs[AppDataStore.DIALOG_SHOW_INTELLIGENT_SUGGESTION] ?: true,
             disableNotificationForDialogInstall = prefs[AppDataStore.DIALOG_DISABLE_NOTIFICATION_ON_DISMISS] ?: false,
             showDialogWhenPressingNotification = prefs[AppDataStore.SHOW_DIALOG_WHEN_PRESSING_NOTIFICATION] ?: true,
             closeSessionCountDown = prefs[AppDataStore.CLOSE_SESSION_COUNTDOWN] ?: 3,
-            notificationSuccessAutoClearSeconds = prefs[AppDataStore.NOTIFICATION_SUCCESS_AUTO_CLEAR_SECONDS] ?: 0,
+            notificationSuccessAutoClearSeconds = prefs[AppDataStore.NOTIFICATION_SUCCESS_AUTO_CLEAR_SECONDS] ?: 3,
             versionCompareInSingleLine = prefs[AppDataStore.DIALOG_VERSION_COMPARE_SINGLE_LINE] ?: false,
             sdkCompareInMultiLine = prefs[AppDataStore.DIALOG_SDK_COMPARE_MULTI_LINE] ?: false,
             showOPPOSpecial = prefs[AppDataStore.DIALOG_SHOW_OPPO_SPECIAL] ?: false,
@@ -81,7 +81,7 @@ class AppSettingsRepositoryImpl(
                 prefs[AppDataStore.INSTALLER_REQUIRE_BIOMETRIC_AUTH] ?: BiometricAuthMode.Disable.value,
             ),
             uninstallerRequireBiometricAuth = prefs[AppDataStore.UNINSTALLER_REQUIRE_BIOMETRIC_AUTH] ?: false,
-            showLiveActivity = prefs[AppDataStore.SHOW_LIVE_ACTIVITY] ?: false,
+            showLiveActivity = prefs[AppDataStore.SHOW_LIVE_ACTIVITY] ?: true,
             useMiIsland = prefs[AppDataStore.SHOW_MI_ISLAND] ?: false,
             useMiIslandBypassRestriction = prefs[AppDataStore.SHOW_MI_ISLAND_BYPASS_RESTRICTION] ?: false,
             useMiIslandOuterGlow = prefs[AppDataStore.SHOW_MI_ISLAND_OUTER_GLOW] ?: true,
@@ -93,9 +93,9 @@ class AppSettingsRepositoryImpl(
                 value = prefs[AppDataStore.SMART_AUTHORIZER_CANDIDATES].orEmpty(),
                 isSessionInstallSupported = capabilityProvider.isSessionInstallSupported,
             ),
-            showMiuixUI = prefs[AppDataStore.UI_USE_MIUIX] ?: false,
+            showMiuixUI = prefs[AppDataStore.UI_USE_MIUIX] ?: true,
             preferSystemIcon = prefs[AppDataStore.PREFER_SYSTEM_ICON_FOR_INSTALL] ?: false,
-            showLauncherIcon = prefs[AppDataStore.SHOW_LAUNCHER_ICON] ?: true,
+            showLauncherIcon = prefs[AppDataStore.SHOW_LAUNCHER_ICON] ?: false,
             userSetLSPosedActive = prefs[AppDataStore.USER_SET_LSPOSED_ACTIVE] ?: false,
             detectXposedModule = prefs[AppDataStore.DETECT_XPOSED_MODULE] ?: true,
             quickOpenLSPosed = prefs[AppDataStore.QUICK_OPEN_LSPOSED] ?: true,
@@ -171,7 +171,7 @@ class AppSettingsRepositoryImpl(
             // OS4 always uses blur; retain the stored preference for OS3 and Material 3.
             useBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 (
-                    (prefs[AppDataStore.UI_USE_MIUIX] == true && prefs[AppDataStore.UI_USE_MIUIX_OS4] == true) ||
+                    ((prefs[AppDataStore.UI_USE_MIUIX] ?: true) && prefs[AppDataStore.UI_USE_MIUIX_OS4] == true) ||
                         (prefs[AppDataStore.UI_USE_BLUR] ?: true)
                     ),
             predictiveBackAnimation = PredictiveBackAnimation.fromValueOrDefault(

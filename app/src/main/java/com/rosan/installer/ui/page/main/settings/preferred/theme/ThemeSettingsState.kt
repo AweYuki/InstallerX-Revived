@@ -13,7 +13,7 @@ import com.rosan.installer.ui.theme.material.PresetColors
 import com.rosan.installer.ui.theme.material.RawColor
 
 data class ThemeSettingsState(
-    val showMiuixUI: Boolean = false,
+    val showMiuixUI: Boolean = true,
     val useBlur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val useAmoled: Boolean = false,

@@ -3,11 +3,11 @@
 package com.rosan.installer.ui.page.main.settings.preferred.installer.notification
 
 data class NotificationSettingsState(
-    val showLiveActivity: Boolean = false,
+    val showLiveActivity: Boolean = true,
     val showMiIsland: Boolean = false,
     val miIslandBypassRestriction: Boolean = false,
     val miIslandOuterGlow: Boolean = true,
-    val successAutoClearSeconds: Int = 10,
+    val successAutoClearSeconds: Int = 3,
     val showDialogOnPress: Boolean = false,
     val miIslandBlockingInterval: Int = 100,
 ) {
