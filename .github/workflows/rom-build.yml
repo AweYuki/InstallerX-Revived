@@ -1,0 +1,176 @@
+name: Build ROM Package Installer APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Target package name to build'
+        type: choice
+        required: true
+        default: 'both'
+        options:
+          - both
+          - google
+          - miui
+      flavor:
+        description: 'Build flavor'
+        type: choice
+        required: true
+        default: 'Stable'
+        options:
+          - Stable
+          - Preview
+      version_name:
+        description: 'Optional VERSION_NAME override (e.g. 26.03)'
+        type: string
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish APKs to a draft GitHub Release'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  build_rom_apks:
+    name: Build ROM APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          build-scan-terms-of-use-url: "https://gradle.com/help/legal-terms-of-use"
+          build-scan-terms-of-use-agree: "yes"
+          build-scan-publish: false
+          cache-read-only: true
+
+      - name: Setup Signing Keys (Optional)
+        env:
+          SIGNING_KEY_STORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -z "${SIGNING_STORE_PASSWORD:-}" ] || [ -z "${SIGNING_KEY_STORE_BASE64:-}" ] || [ -z "${SIGNING_KEY_PASSWORD:-}" ] || [ -z "${SIGNING_KEY_ALIAS:-}" ]; then
+            echo "Custom signing secrets not set; Gradle will use default debug keystore fallback."
+            exit 0
+          fi
+          mkdir -p keystore
+          echo "${SIGNING_KEY_STORE_BASE64}" | base64 --decode > keystore/rom-signing.jks
+          echo "storeFile=keystore/rom-signing.jks" > keystore.properties
+          echo "keyAlias=${SIGNING_KEY_ALIAS}" >> keystore.properties
+          echo "keyPassword=${SIGNING_KEY_PASSWORD}" >> keystore.properties
+          echo "storePassword=${SIGNING_STORE_PASSWORD}" >> keystore.properties
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build ROM APKs
+        id: build_apks
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          FLAVOR="${{ inputs.flavor }}"
+          TARGET="${{ inputs.target }}"
+          VERSION_OVERRIDE="${{ inputs.version_name }}"
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          DATE_TAG="$(date +'%y.%m')"
+
+          if [ -n "$VERSION_OVERRIDE" ]; then
+            VERSION_LABEL="$VERSION_OVERRIDE"
+            GRADLE_VERSION_ARG="-PVERSION_NAME=${VERSION_OVERRIDE}"
+          elif [ "$FLAVOR" = "Preview" ]; then
+            VERSION_LABEL="${DATE_TAG}.${SHORT_SHA}"
+            GRADLE_VERSION_ARG=""
+          else
+            VERSION_LABEL="${DATE_TAG}"
+            GRADLE_VERSION_ARG=""
+          fi
+
+          TARGETS=()
+          if [ "$TARGET" = "both" ] || [ "$TARGET" = "google" ]; then
+            TARGETS+=("google-packageinstaller:com.google.android.packageinstaller")
+          fi
+          if [ "$TARGET" = "both" ] || [ "$TARGET" = "miui" ]; then
+            TARGETS+=("miui-packageinstaller:com.miui.packageinstaller")
+          fi
+
+          mkdir -p dist/apks dist/mappings
+
+          for ENTRY in "${TARGETS[@]}"; do
+            LABEL="${ENTRY%%:*}"
+            APP_ID="${ENTRY##*:}"
+
+            echo "=== Building ${FLAVOR}Release for ${APP_ID} (${LABEL}) ==="
+            ./gradlew "assemble${FLAVOR}Release" \
+              --no-configuration-cache \
+              -PAPP_ID="${APP_ID}" \
+              ${GRADLE_VERSION_ARG}
+
+            APK_PATH=$(find "app/build/outputs/apk/${FLAVOR}/release" -maxdepth 1 -type f -name "*.apk" | head -n 1)
+            if [ -z "$APK_PATH" ]; then
+              echo "ERROR: APK not found for ${APP_ID}"
+              ls -la "app/build/outputs/apk/${FLAVOR}/release" || true
+              exit 1
+            fi
+
+            OUT_APK="dist/apks/InstallerX-Revived-${LABEL}-${FLAVOR,,}-${VERSION_LABEL}.apk"
+            cp "$APK_PATH" "$OUT_APK"
+            echo "Saved: $OUT_APK"
+
+            MAPPING_PATH=$(find app/build/outputs -type f -name "mapping.txt" | head -n 1 || true)
+            if [ -n "$MAPPING_PATH" ] && [ -f "$MAPPING_PATH" ]; then
+              cp "$MAPPING_PATH" "dist/mappings/mapping-${LABEL}.txt"
+            fi
+          done
+
+          echo "version_label=${VERSION_LABEL}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ROM APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: rom-installer-apks-${{ inputs.flavor }}-${{ steps.build_apks.outputs.version_label }}
+          path: dist/apks/*.apk
+          if-no-files-found: error
+          retention-days: 30
+          archive: false
+
+      - name: Upload R8 Mappings
+        uses: actions/upload-artifact@v7
+        with:
+          name: rom-installer-mappings-${{ inputs.flavor }}-${{ steps.build_apks.outputs.version_label }}
+          path: dist/mappings/*.txt
+          if-no-files-found: ignore
+          retention-days: 15
+
+      - name: Create Draft GitHub Release
+        if: ${{ inputs.publish_release }}
+        uses: softprops/action-gh-release@v3
+        with:
+          name: "InstallerX Revived ROM (${{ inputs.flavor }} ${{ steps.build_apks.outputs.version_label }})"
+          tag_name: "rom-${{ inputs.flavor }}-${{ steps.build_apks.outputs.version_label }}"
+          draft: true
+          prerelease: ${{ inputs.flavor == 'Preview' }}
+          generate_release_notes: false
+          files: |
+            dist/apks/*.apk
